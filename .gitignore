@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.idea/
+coverage/
+src/generated/
+*.log
+/src/generated/prisma

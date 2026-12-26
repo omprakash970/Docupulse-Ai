@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DocumentType {
+  PDF
+  TXT
+  MARKDOWN
+  GITHUB
+}
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+enum RetrievalStrategy {
+  DENSE
+  BM25
+  HYBRID
+}
+
+enum EvaluationStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id      String  @id @default(uuid())
+  clerkId String  @unique
+  email   String  @unique
+  name    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  knowledgeBases KnowledgeBase[]
+}
+
+model KnowledgeBase {
+  id           String  @id @default(uuid())
+  name         String
+  description  String?
+  indexVersion Int     @default(1)
+
+  userId String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  documents           Document[]
+  conversations       Conversation[]
+  evaluationRuns      EvaluationRun[]
+  evaluationQuestions EvaluationQuestion[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Document {
+  id     String         @id @default(uuid())
+  title  String
+  type   DocumentType
+  status DocumentStatus @default(PENDING)
+
+  sourceUrl   String?
+  contentHash String?
+  fileSize    Int?
+  error       String?
+  metadata    Json?
+
+  knowledgeBaseId String
+
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  chunks Chunk[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([knowledgeBaseId, contentHash])
+  @@index([knowledgeBaseId])
+  @@index([status])
+}
+
+model Chunk {
+  id         String @id @default(uuid())
+  content    String @db.Text
+  chunkIndex Int
+  tokenCount Int?
+  metadata   Json?
+
+  embedding Unsupported("vector(768)")?
+
+  documentId String
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
+}
+
+model Conversation {
+  id    String  @id @default(uuid())
+  title String?
+
+  knowledgeBaseId String
+
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  messages Message[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([knowledgeBaseId])
+}
+
+model Message {
+  id        String      @id @default(uuid())
+  role      MessageRole
+  content   String      @db.Text
+  citations Json?
+  latencyMs Int?
+  cached    Boolean     @default(false)
+
+  conversationId String
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  retrievalLog RetrievalLog?
+
+  createdAt DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model RetrievalLog {
+  id String @id @default(uuid())
+
+  strategy RetrievalStrategy @default(HYBRID)
+
+  denseResults Json?
+  bm25Results  Json?
+  rrfResults   Json?
+
+  retrievalMs  Int
+  generationMs Int?
+  totalMs      Int
+
+  messageId String @unique
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+}
+
+model EvaluationRun {
+  id String @id @default(uuid())
+
+  status   EvaluationStatus  @default(PENDING)
+  strategy RetrievalStrategy
+
+  configuration Json?
+
+  faithfulness  Float?
+  contextRecall Float?
+  p95LatencyMs  Float?
+
+  knowledgeBaseId String
+
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  results EvaluationResult[]
+
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@index([knowledgeBaseId])
+}
+
+model EvaluationQuestion {
+  id String @id @default(uuid())
+
+  question         String  @db.Text
+  expectedAnswer   String? @db.Text
+  referenceContext Json?
+  category         String
+  answerable       Boolean @default(true)
+
+  knowledgeBaseId String
+
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  results EvaluationResult[]
+
+  createdAt DateTime @default(now())
+
+  @@index([knowledgeBaseId])
+}
+
+model EvaluationResult {
+  id String @id @default(uuid())
+
+  generatedAnswer String? @db.Text
+
+  faithfulness  Float?
+  contextRecall Float?
+  latencyMs     Int
+  citationValid Boolean?
+  abstained     Boolean  @default(false)
+
+  runId      String
+  questionId String
+
+  run EvaluationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  question EvaluationQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([runId, questionId])
+  @@index([questionId])
+}
