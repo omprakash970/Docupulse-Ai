@@ -5,6 +5,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  // Note: Prisma 7 configures `url` in prisma.config.ts; if on Prisma 5/6,
+  // add `url = env("DATABASE_URL")` here and switch provider to "prisma-client-js".
 }
 
 enum DocumentType {
@@ -58,8 +60,7 @@ model KnowledgeBase {
   indexVersion Int     @default(1)
 
   userId String
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   documents           Document[]
   conversations       Conversation[]
@@ -79,14 +80,15 @@ model Document {
   status DocumentStatus @default(PENDING)
 
   sourceUrl   String?
+  sourceKey   String?
   contentHash String?
+  rawContent  String? @db.Text
   fileSize    Int?
-  error       String?
+  error       String? @db.Text
   metadata    Json?
 
   knowledgeBaseId String
-
-  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  knowledgeBase   KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
 
   chunks Chunk[]
 
@@ -94,6 +96,7 @@ model Document {
   updatedAt DateTime @updatedAt
 
   @@unique([knowledgeBaseId, contentHash])
+  @@unique([knowledgeBaseId, sourceKey])
   @@index([knowledgeBaseId])
   @@index([status])
 }
@@ -105,11 +108,12 @@ model Chunk {
   tokenCount Int?
   metadata   Json?
 
+  // Requires `CREATE EXTENSION IF NOT EXISTS vector;` in Postgres.
+  // Add an HNSW/IVFFlat index via a custom SQL migration.
   embedding Unsupported("vector(768)")?
 
   documentId String
-
-  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 
@@ -122,8 +126,7 @@ model Conversation {
   title String?
 
   knowledgeBaseId String
-
-  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  knowledgeBase   KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
 
   messages Message[]
 
@@ -142,8 +145,7 @@ model Message {
   cached    Boolean     @default(false)
 
   conversationId String
-
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   retrievalLog RetrievalLog?
 
@@ -165,9 +167,8 @@ model RetrievalLog {
   generationMs Int?
   totalMs      Int
 
-  messageId String @unique
-
-  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  messageId String  @unique
+  message   Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
 }
@@ -185,8 +186,7 @@ model EvaluationRun {
   p95LatencyMs  Float?
 
   knowledgeBaseId String
-
-  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  knowledgeBase   KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
 
   results EvaluationResult[]
 
@@ -206,8 +206,7 @@ model EvaluationQuestion {
   answerable       Boolean @default(true)
 
   knowledgeBaseId String
-
-  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  knowledgeBase   KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
 
   results EvaluationResult[]
 
@@ -230,8 +229,7 @@ model EvaluationResult {
   runId      String
   questionId String
 
-  run EvaluationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
-
+  run      EvaluationRun      @relation(fields: [runId], references: [id], onDelete: Cascade)
   question EvaluationQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
