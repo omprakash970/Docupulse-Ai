@@ -19,6 +19,7 @@ enum DocumentType {
 enum DocumentStatus {
   PENDING
   PROCESSING
+  CHUNKED
   COMPLETED
   FAILED
 }
