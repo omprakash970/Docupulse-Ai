@@ -6,6 +6,7 @@ import { env } from "./config/env.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import { prisma } from "./lib/prisma.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
+import documentRoutes from "./modules/documents/document.routes.js";
 import knowledgeBaseRoutes from "./modules/ knowledge-base/knowledge-base.routes.js"
 const app = express();
 app.use(clerkMiddleware({
@@ -82,6 +83,8 @@ app.use("/api/v1/auth", authRoutes);
 
 app.use("/api/v1/knowledge-bases", knowledgeBaseRoutes);
 
+
+app.use("/api/v1/documents", documentRoutes);
 
 app.use((req, res) => {
     res.status(404).json({
