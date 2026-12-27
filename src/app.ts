@@ -3,6 +3,8 @@ import cors from "cors";
 import helmet from "helmet";
 import { clerkMiddleware } from "@clerk/express";
 import { env } from "./config/env.js";
+import githubRoutes from
+        "./modules/github/github.routes.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import { prisma } from "./lib/prisma.js";
 import { errorMiddleware } from "./middleware/error.middleware.js";
@@ -85,6 +87,8 @@ app.use("/api/v1/knowledge-bases", knowledgeBaseRoutes);
 
 
 app.use("/api/v1/documents", documentRoutes);
+
+app.use("/api/v1/github", githubRoutes);
 
 app.use((req, res) => {
     res.status(404).json({
